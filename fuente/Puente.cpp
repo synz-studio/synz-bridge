@@ -71,6 +71,9 @@ namespace
     constexpr int maxControles = 8;
     constexpr int maxInstancias = 32;
     constexpr size_t maxTramaAudio = 16 + (size_t) maxMidiPorBloque * 8 + (size_t) maxCanales * maxBloque * 4;
+    // Tope del estado de un plugin (base64) en leerEstado: 2 MB, con margen bajo los 4 MB de trama de WsServidor.h.
+    // Más grande lo dan los samplers que guardan su audio dentro, y eso ni cabe en el proyecto ni en el autoguardado.
+    constexpr size_t maxEstadoB64 = 2u * 1024u * 1024u;
 }
 
 //==============================================================================
@@ -360,7 +363,10 @@ void Puente::atenderControl (std::shared_ptr<WsConexion> ws, const SolicitudWs& 
         if (r == WsConexion::Resultado::TiempoAgotado)
             continue;
         if (r != WsConexion::Resultado::Mensaje)
+        {
+            ws->cerrar (1011);      // sin esto el navegador ve un 1006 ciego
             break;
+        }
         if (! texto)
         {
             ws->cerrar (1003);
@@ -385,7 +391,12 @@ void Puente::atenderControl (std::shared_ptr<WsConexion> ws, const SolicitudWs& 
         if (auto* o = resp.getDynamicObject())
             o->setProperty ("id", peticion.getProperty ("id", juce::var()));
         if (! ws->enviarTexto (aJson (resp)))
+        {
+            log.escribir ("Conexión de control "_es + juce::String (cc.id) + ": no se pudo enviar la respuesta a «"_es
+                          + peticion.getProperty ("op", juce::var()).toString() + "»");
+            ws->cerrar (1011);
             break;
+        }
     }
 
     {
@@ -578,10 +589,23 @@ juce::var Puente::operacion (ConexionControl& c, const juce::var& p)
 
     if (op == "leerEstado")
     {
-        return enMensajes ([inst]() -> juce::var
+        // Tope (PROTOCOLO.md §2): un sampler mete su audio en el estado y una trama de decenas de MB tumba la
+        // conexión (y con ella todas sus instancias). Si pasa del tope no se manda: error normal del protocolo.
+        return enMensajes ([this, inst]() -> juce::var
         {
+            const auto estado = inst->leerEstado();
+            const auto bytes = (size_t) estado.getNumBytesAsUTF8();
+            if (bytes > maxEstadoB64)
+            {
+                log.escribir ("Estado rechazado por grande (instancia "_es + juce::String (inst->id) + "): "
+                              + juce::String ((juce::int64) bytes) + " bytes en base64, tope "_es + juce::String ((juce::int64) maxEstadoB64));
+                auto r = errorVar ("estado_grande", "el estado del plugin pasa del tope ("_es + juce::String ((juce::int64) bytes) + " bytes)");
+                r.getDynamicObject()->setProperty ("bytes", (juce::int64) bytes);
+                r.getDynamicObject()->setProperty ("tope", (juce::int64) maxEstadoB64);
+                return r;
+            }
             auto r = okVar();
-            r.getDynamicObject()->setProperty ("estado", inst->leerEstado());
+            r.getDynamicObject()->setProperty ("estado", estado);
             return r;
         });
     }

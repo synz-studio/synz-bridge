@@ -30,7 +30,7 @@ Petición: `{ "id": <número>, "op": "<operación>", ...argumentos }`
 Respuesta: `{ "id": <mismo>, "ok": true, ...campos }` o `{ "id": <mismo>, "ok": false, "codigo": "<código>", "error": "<texto>" }`
 
 Códigos de error: `peticion_invalida`, `operacion_desconocida`, `plugin_desconocido`, `instancia_desconocida`,
-`limite`, `fallo_plugin`, `no_disponible`.
+`limite`, `fallo_plugin`, `no_disponible`, `estado_grande`.
 
 | `op` | Argumentos | Respuesta |
 |---|---|---|
@@ -43,7 +43,7 @@ Códigos de error: `peticion_invalida`, `operacion_desconocida`, `plugin_descono
 | `escalarEditor` | `instancia`, `escala` (0,25 a 3) | — (zoom de la ventana abierta; lo respetan los plugins que admiten escala; si no está abierta, `no_disponible`) |
 | `cerrarEditor` | `instancia` | — |
 | `capturarEditor` | `instancia` | `imagen` (JPEG en base64, 480 de ancho como mucho), `tipo`, `ancho`, `alto`. La ventana tiene que estar abierta; si no, `no_disponible`. En Windows se pide al sistema la imagen real de la ventana del plugin; en el resto, lo que pinta JUCE (puede salir vacío con plugins que dibujan en una ventana propia) |
-| `leerEstado` | `instancia` | `estado`: base64 |
+| `leerEstado` | `instancia` | `estado`: base64. **Tope: 2 MB de base64** (desde la 1.4.1). Si el estado pasa de ahí (samplers que guardan su audio dentro), no se manda: `ok: false`, `codigo: "estado_grande"`, con `bytes` (tamaño real) y `tope`. El puente lo anota en su registro |
 | `ponerEstado` | `instancia`, `estado` (base64) | `parametros`: lista actualizada |
 | `leerParametros` | `instancia` | `valores`: `[valor, …]` (0 a 1, en el orden de `parametros`) |
 | `ponerParametro` | `instancia`, `i`, `valor` (0 a 1) | — |

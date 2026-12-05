@@ -472,6 +472,28 @@ describe('plugin con muchas salidas (como Kontakt)', () => {
   });
 });
 
+describe('plugin con el estado muy grande (como un sampler con su muestra dentro)', () => {
+  test('leerEstado no lo manda (estado_grande, con su tamaño), la conexión sigue viva y el plugin también', async () => {
+    const p = await arrancarPuente({ env: { SYNZ_PRUEBA_ESTADO_KB: '3072' } });     // 3 MB → 4 MB en base64: por encima del tope de 2 MB
+    const c = await Control.abrir(p.puerto, A);
+    try {
+      await esperarEscaneo(c, 3);
+      const sinte = (await c.pedir('listar')).plugins.find((x) => x.nombre === 'SynzPruebaSinte');
+      const r = await c.pedir('crear', { plugin: sinte.id, frecuencia: 48000, bloqueMax: 256 });
+      assert.equal(r.ok, true, JSON.stringify(r));
+      const e = await c.pedir('leerEstado', { instancia: r.instancia });
+      assert.equal(e.ok, false);
+      assert.equal(e.codigo, 'estado_grande');
+      assert.ok(e.bytes > 4 * 1024 * 1024 && e.tope === 2 * 1024 * 1024, JSON.stringify({ bytes: e.bytes, tope: e.tope }));
+      // La conexión no se ha caído y la instancia sigue ahí.
+      const v = await c.pedir('leerParametros', { instancia: r.instancia });
+      assert.equal(v.ok, true, JSON.stringify(v));
+      assert.equal((await c.pedir('hola')).instancias, 1);
+      assert.match(fs.readFileSync(path.join(p.datos, 'puente.log'), 'utf8'), /Estado rechazado por grande/);
+    } finally { c.cerrar(); await parar(p.proc); }
+  });
+});
+
 describe('escáner a prueba de plugins rotos', () => {
   test('un plugin que se cae al cargarse no tumba el escaneo ni el puente; queda en lista negra', async () => {
     const p = await arrancarPuente({ env: { SYNZ_PRUEBA_RARO: 'abortar' } });
