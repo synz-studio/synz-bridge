@@ -15,7 +15,7 @@
 namespace synz
 {
 constexpr int versionProtocolo = 1;
-constexpr const char* versionPuente = "1.4.0";   // 1.1.0: escalarEditor, capturarEditor, ventana de SYNZ, `capacidades` e `instancias` en «hola»; 1.3.0: sensores por OSC (/sensores); 1.4.0: entradas de la tarjeta (`dispositivos`, `abrirEntrada`)
+constexpr const char* versionPuente = "1.4.1";   // 1.1.0: escalarEditor, capturarEditor, ventana de SYNZ, `capacidades` e `instancias` en «hola»; 1.3.0: sensores por OSC (/sensores); 1.4.0: entradas de la tarjeta (`dispositivos`, `abrirEntrada`); 1.4.1: tope de 2 MB en `leerEstado` (`estado_grande`)
 constexpr int puertoPorDefecto = 47821;
 constexpr int puertoOscPorDefecto = 9000;   // OSC (UDP) para los sensores del estudio
 

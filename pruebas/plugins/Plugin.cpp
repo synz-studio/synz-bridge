@@ -5,6 +5,7 @@
 //                        Con el parámetro «romper» a 1 lanza una excepción al procesar.
 //   3  SynzPruebaRaro    como el efecto, pero al cargarse hace lo que diga la variable de entorno
 //                        SYNZ_PRUEBA_RARO: «abortar» (se cae el proceso) o «colgar» (no vuelve nunca).
+// En los tres, SYNZ_PRUEBA_ESTADO_KB=n engorda su estado n KB (como un sampler con la muestra dentro).
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <cmath>
 #include <cstdlib>
@@ -102,6 +103,14 @@ public:
         auto s = estado.copyState();
         if (auto xml = s.createXml())
             copyXmlToBinary (*xml, destino);
+        // Como un sampler que guarda su muestra en el estado (SKY Bass): con SYNZ_PRUEBA_ESTADO_KB=n se añaden n KB detrás
+        // (getXmlFromBinary lee el tamaño de la cabecera y no los mira). Para probar el tope de leerEstado del puente.
+        const int kb = juce::SystemStats::getEnvironmentVariable ("SYNZ_PRUEBA_ESTADO_KB", "0").getIntValue();
+        if (kb > 0)
+        {
+            juce::HeapBlock<uint8_t> relleno ((size_t) juce::jmin (kb, 65536) * 1024, true);
+            destino.append (relleno.get(), (size_t) juce::jmin (kb, 65536) * 1024);
+        }
     }
     void setStateInformation (const void* datos, int n) override
     {
